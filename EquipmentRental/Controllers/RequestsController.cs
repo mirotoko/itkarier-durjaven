@@ -24,13 +24,41 @@ namespace EquipmentRental.Controllers
         }
 
         // GET: Requests
+        // Admin sees all requests; regular users are redirected to MyRequests
         public async Task<IActionResult> Index()
         {
-            var applicationDbContext = _context.Requests
+            if (!User.IsInRole("Admin"))
+            {
+                return RedirectToAction(nameof(MyRequests));
+            }
+
+            var requests = await _context.Requests
                 .Include(r => r.User)
                 .Include(r => r.RequestEquipment)
-                .ThenInclude(re => re.Equipment);
-            return View(await applicationDbContext.ToListAsync());
+                .ThenInclude(re => re.Equipment)
+                .ToListAsync();
+
+            return View(requests);
+        }
+
+        // GET: Requests/MyRequests
+        // Shows only the currently logged-in user's own requests
+        public async Task<IActionResult> MyRequests()
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var parsedUserId))
+            {
+                return RedirectToAction("Login", "Account");
+            }
+
+            var myRequests = await _context.Requests
+                .Where(r => r.UserId == parsedUserId)
+                .Include(r => r.RequestEquipment)
+                .ThenInclude(re => re.Equipment)
+                .OrderByDescending(r => r.StartingDate)
+                .ToListAsync();
+
+            return View(myRequests);
         }
 
         // GET: Requests/Details/5
@@ -46,6 +74,7 @@ namespace EquipmentRental.Controllers
                 .Include(r => r.RequestEquipment)
                 .ThenInclude(re => re.Equipment)
                 .FirstOrDefaultAsync(m => m.Id == id);
+
             if (request == null)
             {
                 return NotFound();
@@ -69,10 +98,10 @@ namespace EquipmentRental.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateRequestViewModel viewModel)
         {
-            // Validate that at least one equipment item is selected
-            if (viewModel.EquipmentItems == null || !viewModel.EquipmentItems.Any())
+            // Validate that at least one equipment item with quantity > 0 is selected
+            if (viewModel.EquipmentItems == null || !viewModel.EquipmentItems.Any(x => x.Quantity > 0))
             {
-                ModelState.AddModelError("EquipmentItems", "Please select at least one equipment item");
+                ModelState.AddModelError("EquipmentItems", "Please select at least one equipment item.");
                 viewModel.AvailableEquipment = await _context.Equipment.ToListAsync();
                 return View(viewModel);
             }
@@ -80,7 +109,7 @@ namespace EquipmentRental.Controllers
             // Validate date range
             if (viewModel.EndDate <= viewModel.StartingDate)
             {
-                ModelState.AddModelError("EndDate", "End date must be after starting date");
+                ModelState.AddModelError("EndDate", "End date must be after starting date.");
                 viewModel.AvailableEquipment = await _context.Equipment.ToListAsync();
                 return View(viewModel);
             }
@@ -92,7 +121,7 @@ namespace EquipmentRental.Controllers
                     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                     if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var parsedUserId))
                     {
-                        ModelState.AddModelError("", "Unable to determine current user");
+                        ModelState.AddModelError("", "Unable to determine current user.");
                         viewModel.AvailableEquipment = await _context.Equipment.ToListAsync();
                         return View(viewModel);
                     }
@@ -108,22 +137,19 @@ namespace EquipmentRental.Controllers
                         RequestEquipment = new List<RequestEquipment>()
                     };
 
-                    // Add equipment items
                     foreach (var item in viewModel.EquipmentItems.Where(x => x.Quantity > 0))
                     {
-                        // Verify equipment exists
                         var equipment = await _context.Equipment.FindAsync(item.EquipmentId);
                         if (equipment == null)
                         {
-                            ModelState.AddModelError("EquipmentItems", "One or more selected equipment items were not found");
+                            ModelState.AddModelError("EquipmentItems", "One or more selected equipment items were not found.");
                             viewModel.AvailableEquipment = await _context.Equipment.ToListAsync();
                             return View(viewModel);
                         }
 
-                        // Verify sufficient quantity
                         if (equipment.Quantity < item.Quantity)
                         {
-                            ModelState.AddModelError("EquipmentItems", $"{equipment.Name} only has {equipment.Quantity} items available");
+                            ModelState.AddModelError("EquipmentItems", $"'{equipment.Name}' only has {equipment.Quantity} units available.");
                             viewModel.AvailableEquipment = await _context.Equipment.ToListAsync();
                             return View(viewModel);
                         }
@@ -137,7 +163,7 @@ namespace EquipmentRental.Controllers
 
                     _context.Add(request);
                     await _context.SaveChangesAsync();
-                    return RedirectToAction(nameof(Index));
+                    return RedirectToAction(nameof(MyRequests));
                 }
                 catch (Exception ex)
                 {
@@ -151,8 +177,10 @@ namespace EquipmentRental.Controllers
             return View(viewModel);
         }
 
-        // GET: Requests/Edit/5
-        public async Task<IActionResult> Edit(Guid? id)
+        // GET: Requests/ChangeStatus/5
+        // Admin-only page to change request status
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ChangeStatus(Guid? id)
         {
             if (id == null)
             {
@@ -160,13 +188,17 @@ namespace EquipmentRental.Controllers
             }
 
             var request = await _context.Requests
+                .Include(r => r.User)
                 .Include(r => r.RequestEquipment)
-                .FirstOrDefaultAsync(m => m.Id == id);
+                .ThenInclude(re => re.Equipment)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
             if (request == null)
             {
                 return NotFound();
             }
 
+            // Build the status dropdown for the view
             ViewData["StatusList"] = Enum.GetValues(typeof(RequestStatus))
                 .Cast<RequestStatus>()
                 .Select(s => new SelectListItem
@@ -180,49 +212,56 @@ namespace EquipmentRental.Controllers
             return View(request);
         }
 
-        // POST: Requests/Edit/5
+        // POST: Requests/ChangeStatus/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> Edit(Guid id, [Bind("Id,StartingDate,Date,Comment,Status,UserId")] Request request)
+        public async Task<IActionResult> ChangeStatus(Guid id, string newStatus)
         {
-            if (id != request.Id)
+            // Load the request together with its equipment items so that quantities can be adjusted
+            var request = await _context.Requests
+                .Include(r => r.RequestEquipment)
+                .ThenInclude(re => re.Equipment)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (request == null)
             {
                 return NotFound();
             }
 
-            if (ModelState.IsValid)
+            // Validate that the submitted value is a valid enum member
+            if (!Enum.TryParse<RequestStatus>(newStatus, out var parsedStatus))
             {
-                try
-                {
-                    _context.Update(request);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!RequestExists(request.Id))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                return RedirectToAction(nameof(Index));
+                ModelState.AddModelError("", "Invalid status value.");
+                return RedirectToAction(nameof(ChangeStatus), new { id });
             }
 
-            ViewData["StatusList"] = Enum.GetValues(typeof(RequestStatus))
-                .Cast<RequestStatus>()
-                .Select(s => new SelectListItem
-                {
-                    Value = s.ToString(),
-                    Text = GetDisplayName(s),
-                    Selected = (s == request.Status)
-                })
-                .ToList();
+            var previousStatus = request.Status;
 
-            return View(request);
+            // --- Quantity adjustment logic ---
+            // Transition TO InUse: deduct the requested quantities from available stock
+            if (parsedStatus == RequestStatus.Approved && previousStatus != RequestStatus.Approved)
+            {
+                foreach (var item in request.RequestEquipment)
+                {
+                    if (item.Equipment != null)
+                    {
+                        item.Equipment.Quantity -= item.Quantity;
+
+                        // Clamp to 0 to avoid negative stock
+                        if (item.Equipment.Quantity < 0)
+                        {
+                            item.Equipment.Quantity = 0;
+                        }
+                    }
+                }
+            }
+
+            request.Status = parsedStatus;
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"Request status updated to '{GetDisplayName(parsedStatus)}'.";
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: Requests/Delete/5
@@ -238,9 +277,21 @@ namespace EquipmentRental.Controllers
                 .Include(r => r.RequestEquipment)
                 .ThenInclude(re => re.Equipment)
                 .FirstOrDefaultAsync(m => m.Id == id);
+
             if (request == null)
             {
                 return NotFound();
+            }
+
+            // Regular users can only delete their own OnHold requests
+            if (!User.IsInRole("Admin"))
+            {
+                var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (request.UserId.ToString() != userId || request.Status != RequestStatus.OnHold)
+                {
+                    TempData["Error"] = "You can only delete your own requests that are still 'On Hold'.";
+                    return RedirectToAction(nameof(MyRequests));
+                }
             }
 
             return View(request);
@@ -254,22 +305,28 @@ namespace EquipmentRental.Controllers
             var request = await _context.Requests
                 .Include(r => r.RequestEquipment)
                 .FirstOrDefaultAsync(r => r.Id == id);
-            
+
             if (request != null)
             {
-                // Only allow deletion if status is OnHold
-                if (request.Status != RequestStatus.OnHold)
+                // Regular users: enforce ownership and OnHold restriction
+                if (!User.IsInRole("Admin"))
                 {
-                    TempData["Error"] = "Only requests with 'On Hold' status can be deleted";
-                    return RedirectToAction(nameof(Index));
+                    var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                    if (request.UserId.ToString() != userId || request.Status != RequestStatus.OnHold)
+                    {
+                        TempData["Error"] = "You can only delete your own requests that are still 'On Hold'.";
+                        return RedirectToAction(nameof(MyRequests));
+                    }
                 }
 
                 _context.Requests.Remove(request);
                 await _context.SaveChangesAsync();
-                TempData["Success"] = "Request deleted successfully";
+                TempData["Success"] = "Request deleted successfully.";
             }
 
-            return RedirectToAction(nameof(Index));
+            return User.IsInRole("Admin")
+                ? RedirectToAction(nameof(Index))
+                : RedirectToAction(nameof(MyRequests));
         }
 
         private bool RequestExists(Guid id)
@@ -277,17 +334,14 @@ namespace EquipmentRental.Controllers
             return _context.Requests.Any(e => e.Id == id);
         }
 
-        /// <summary>
-        /// Gets the Display name for RequestStatus enum value
-        /// </summary>
+        // Returns a human-readable display name for each RequestStatus value.
         private string GetDisplayName(RequestStatus status)
         {
             return status switch
             {
                 RequestStatus.OnHold => "On Hold",
                 RequestStatus.Approved => "Approved",
-                RequestStatus.InUse => "In Use",
-                RequestStatus.Returned => "Returned",
+                RequestStatus.Cancelled => "Cancelled",
                 _ => status.ToString()
             };
         }

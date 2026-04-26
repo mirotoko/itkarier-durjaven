@@ -13,9 +13,7 @@ namespace EquipmentRental.Data.Enums
         OnHold,
         [Display(Name = "Approved")]
         Approved,
-        [Display(Name = "In Use")]
-        InUse,
-        [Display(Name = "Returned")]
-        Returned
+        [Display(Name = "Cancelled")]
+        Cancelled
     }
 }

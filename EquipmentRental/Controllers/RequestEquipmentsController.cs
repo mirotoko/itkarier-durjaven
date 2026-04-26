@@ -55,8 +55,6 @@ namespace EquipmentRental.Controllers
         }
 
         // POST: RequestEquipments/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("Quantity,EquipmentId,RequestId")] RequestEquipment requestEquipment)
@@ -92,8 +90,6 @@ namespace EquipmentRental.Controllers
         }
 
         // POST: RequestEquipments/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Guid id, [Bind("Quantity,EquipmentId,RequestId")] RequestEquipment requestEquipment)

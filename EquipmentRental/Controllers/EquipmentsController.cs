@@ -4,10 +4,6 @@ using EquipmentRental.Data.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace EquipmentRental.Controllers
 {
@@ -21,9 +17,20 @@ namespace EquipmentRental.Controllers
         }
 
         // GET: Equipments
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? search)
         {
-            return View(await _context.Equipment.ToListAsync());
+            // Pass the search term back to the view so the input field stays filled
+            ViewBag.Search = search;
+
+            var query = _context.Equipment.AsQueryable();
+
+            // Filter by name when a search term is provided (case-insensitive)
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(e => e.Name.Contains(search));
+            }
+
+            return View(await query.ToListAsync());
         }
 
         // GET: Equipments/Details/5
@@ -36,6 +43,7 @@ namespace EquipmentRental.Controllers
 
             var equipment = await _context.Equipment
                 .FirstOrDefaultAsync(m => m.Id == id);
+
             if (equipment == null)
             {
                 return NotFound();
@@ -47,15 +55,7 @@ namespace EquipmentRental.Controllers
         // GET: Equipments/Create
         public IActionResult Create()
         {
-            ViewBag.StatusList = Enum.GetValues(typeof(EquipmentStatus))
-            .Cast<EquipmentStatus>()
-            .Select(s => new SelectListItem
-            {
-                Value = s.ToString(),
-                Text = s.ToString()
-            })
-            .ToList();
-
+            ViewBag.StatusList = BuildStatusSelectList();
             return View();
         }
 
@@ -71,6 +71,8 @@ namespace EquipmentRental.Controllers
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
+
+            ViewBag.StatusList = BuildStatusSelectList();
             return View(equipment);
         }
 
@@ -88,22 +90,11 @@ namespace EquipmentRental.Controllers
                 return NotFound();
             }
 
-            ViewBag.StatusList = Enum.GetValues(typeof(EquipmentStatus))
-                .Cast<EquipmentStatus>()
-                .Select(s => new SelectListItem
-                {
-                    Value = s.ToString(),
-                    Text = s.ToString(),
-                    Selected = (s == equipment.Status)
-                })
-                .ToList();
-
+            ViewBag.StatusList = BuildStatusSelectList(equipment.Status);
             return View(equipment);
         }
 
         // POST: Equipments/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Guid id, [Bind("Name,Description,Quantity,ImagePath,Status,Id")] Equipment equipment)
@@ -126,13 +117,13 @@ namespace EquipmentRental.Controllers
                     {
                         return NotFound();
                     }
-                    else
-                    {
-                        throw;
-                    }
+                    throw;
                 }
+
                 return RedirectToAction(nameof(Index));
             }
+
+            ViewBag.StatusList = BuildStatusSelectList(equipment.Status);
             return View(equipment);
         }
 
@@ -146,6 +137,7 @@ namespace EquipmentRental.Controllers
 
             var equipment = await _context.Equipment
                 .FirstOrDefaultAsync(m => m.Id == id);
+
             if (equipment == null)
             {
                 return NotFound();
@@ -163,15 +155,29 @@ namespace EquipmentRental.Controllers
             if (equipment != null)
             {
                 _context.Equipment.Remove(equipment);
+                await _context.SaveChangesAsync();
             }
 
-            await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
 
         private bool EquipmentExists(Guid id)
         {
             return _context.Equipment.Any(e => e.Id == id);
+        }
+
+        // Builds a SelectList for the EquipmentStatus enum, with an optional pre-selected value.
+        private List<SelectListItem> BuildStatusSelectList(EquipmentStatus? selected = null)
+        {
+            return Enum.GetValues(typeof(EquipmentStatus))
+                .Cast<EquipmentStatus>()
+                .Select(s => new SelectListItem
+                {
+                    Value = s.ToString(),
+                    Text = s.ToString(),
+                    Selected = (s == selected)
+                })
+                .ToList();
         }
     }
 }
