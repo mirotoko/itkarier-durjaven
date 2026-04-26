@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37111.16 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EquipmentRental", "..\itkarier-durjaven\EquipmentRental\EquipmentRental.csproj", "{0D158E02-783E-4AEA-B557-F5CA4938DB6A}"
+	ProjectSection(ProjectDependencies) = postProject
+		{F1BF6893-1A99-44BB-A807-928D35B789F5} = {F1BF6893-1A99-44BB-A807-928D35B789F5}
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EquipmentRental.Data", "..\itkarier-durjaven\EquipmentRental.Data\EquipmentRental.Data.csproj", "{F1BF6893-1A99-44BB-A807-928D35B789F5}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0D158E02-783E-4AEA-B557-F5CA4938DB6A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0D158E02-783E-4AEA-B557-F5CA4938DB6A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0D158E02-783E-4AEA-B557-F5CA4938DB6A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0D158E02-783E-4AEA-B557-F5CA4938DB6A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1BF6893-1A99-44BB-A807-928D35B789F5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1BF6893-1A99-44BB-A807-928D35B789F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1BF6893-1A99-44BB-A807-928D35B789F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1BF6893-1A99-44BB-A807-928D35B789F5}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {CE7D748E-1382-4C29-83D3-AB2B8C6A49E9}
+	EndGlobalSection
+EndGlobal

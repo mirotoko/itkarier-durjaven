@@ -1,0 +1,128 @@
+﻿@model EquipmentRental.Models.CreateRequestViewModel
+
+@{
+    ViewData["Title"] = "Create New Request";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<h4>Request Equipment Items</h4>
+<hr />
+
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="Create" id="requestForm">
+            <div asp-validation-summary="All" class="text-danger"></div>
+
+            <!-- Request Details Section -->
+            <fieldset class="border p-3 mb-4">
+                <legend class="w-auto px-2">Request Details</legend>
+
+                <div class="form-group mb-3">
+                    <label asp-for="StartingDate" class="form-label"></label>
+                    <input asp-for="StartingDate" class="form-control" type="date" />
+                    <span asp-validation-for="StartingDate" class="text-danger"></span>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" class="form-control" type="date" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label asp-for="Comment" class="form-label"></label>
+                    <textarea asp-for="Comment" class="form-control" rows="3" placeholder="Purpose or notes for this request..."></textarea>
+                    <span asp-validation-for="Comment" class="text-danger"></span>
+                </div>
+            </fieldset>
+
+            <!-- Equipment Selection Section -->
+            <fieldset class="border p-3 mb-4">
+                <legend class="w-auto px-2">Select Equipment Items</legend>
+
+                <div id="equipmentContainer">
+                    <div class="equipment-item mb-3 p-3 border rounded">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <label class="form-label">Equipment</label>
+                                <select name="EquipmentItems[0].EquipmentId" class="form-control equipment-select">
+                                    <option value="">-- Select Equipment --</option>
+                                    @foreach (var equipment in Model.AvailableEquipment)
+                                    {
+                                        <option value="@equipment.Id">@equipment.Name (Available: @equipment.Quantity)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Quantity</label>
+                                <input type="number" name="EquipmentItems[0].Quantity" class="form-control" min="1" value="1" />
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label">&nbsp;</label>
+                                <button type="button" class="btn btn-danger w-100 remove-equipment" style="display:none;">Remove</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="addEquipmentBtn" class="btn btn-secondary mb-3">
+                    <i class="bi bi-plus"></i> Add Another Equipment
+                </button>
+            </fieldset>
+
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary">Create Request</button>
+                <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            let equipmentCount = 1;
+
+            document.getElementById('addEquipmentBtn').addEventListener('click', function () {
+                const container = document.getElementById('equipmentContainer');
+                const newItem = document.querySelector('.equipment-item').cloneNode(true);
+
+                // Update the names for the new item
+                newItem.querySelector('select').name = `EquipmentItems[${equipmentCount}].EquipmentId`;
+                newItem.querySelector('input[type="number"]').name = `EquipmentItems[${equipmentCount}].Quantity`;
+                newItem.querySelector('input[type="number"]').value = '1';
+
+                // Show remove button
+                newItem.querySelector('.remove-equipment').style.display = 'block';
+                newItem.querySelector('.remove-equipment').addEventListener('click', function () {
+                    newItem.remove();
+                    updateRemoveButtons();
+                });
+
+                container.appendChild(newItem);
+                equipmentCount++;
+                updateRemoveButtons();
+            });
+
+            // Remove button handler for initial items
+            document.addEventListener('click', function (e) {
+                if (e.target.classList.contains('remove-equipment')) {
+                    e.target.closest('.equipment-item').remove();
+                    updateRemoveButtons();
+                }
+            });
+
+            function updateRemoveButtons() {
+                const items = document.querySelectorAll('.equipment-item');
+                items.forEach((item, index) => {
+                    const removeBtn = item.querySelector('.remove-equipment');
+                    removeBtn.style.display = items.length > 1 ? 'block' : 'none';
+                });
+            }
+
+            updateRemoveButtons();
+        });
+    </script>
+}
